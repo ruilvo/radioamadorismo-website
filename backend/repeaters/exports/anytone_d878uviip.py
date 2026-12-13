@@ -1016,7 +1016,7 @@ class DigitalContactListCSVSerializer:
                     unidecode(user["city"] if user["city"] else ""),
                     unidecode(user["state"] if user["state"] else ""),
                     unidecode(user["country"] if user["country"] else ""),
-                    unidecode(user["remarks"] if user["remarks"] else ""),
+                    unidecode(user.get("remarks", "")),
                     CallType.PRIVATE,
                     "None",
                 ]

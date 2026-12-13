@@ -16,6 +16,7 @@ django-admin-geomap
 psycopg2
 Pillow
 unidecode
+requests
 # Deployment
 whitenoise
 uwsgi
