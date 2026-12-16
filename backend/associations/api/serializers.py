@@ -31,8 +31,9 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if not abrv:
             raise serializers.ValidationError({"abrv": "This field is required"})
         
-        # Use get_or_create to avoid duplicate key errors
-        obj, created = Association.objects.get_or_create(abrv=abrv, defaults=validated_data)
+        # Filter out id from defaults to avoid IntegrityError
+        defaults = {k: v for k, v in validated_data.items() if k != "id"}
+        obj, created = Association.objects.get_or_create(abrv=abrv, defaults=defaults)
         return obj
 
     def to_internal_value(self, data):
