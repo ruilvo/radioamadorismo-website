@@ -31,14 +31,9 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if not abrv:
             raise serializers.ValidationError({"abrv": "This field is required"})
         
-        # Check if this abrv already exists
-        existing = Association.objects.filter(abrv=abrv).first()
-        if existing:
-            return existing
-        
-        # No id, no existing - create new
-        new_object = Association.objects.create(**validated_data)
-        return new_object
+        # Use get_or_create to avoid duplicate key errors
+        obj, created = Association.objects.get_or_create(abrv=abrv, defaults=validated_data)
+        return obj
 
     def to_internal_value(self, data):
         """
@@ -53,6 +48,8 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if abrv is not None:
             existing = Association.objects.filter(abrv=abrv).first()
             if existing:
+                # Return only the id - the abrv and other fields will be ignored
+                # since create() will just return the existing object
                 return {"id": existing.id}
             # abrv doesn't exist yet - let it validate/create
             return super().to_internal_value(data)
