@@ -18,12 +18,14 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         validators = []
 
     def create(self, validated_data):
-        # Filter out id from validated_data to avoid IntegrityError
-        id_val = validated_data.pop("id", None)
+        # If to_internal_value found existing record, it returns {"id": X}
+        # In that case, we just return the existing record
+        if "id" in validated_data and len(validated_data) == 1:
+            return Association.objects.get(id=validated_data["id"])
         
-        if id_val:
-            # to_internal_value already found existing by abrv and passed id
-            return Association.objects.get(id=id_val)
+        # If id exists with other fields (unexpected), return existing by id
+        if "id" in validated_data:
+            return Association.objects.get(id=validated_data["id"])
 
         abrv = validated_data.get("abrv")
         
@@ -44,9 +46,9 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         """
-        If abrv matches an existing record, return the full validated data
-        with id attached so create() can update the existing record.
-        Otherwise, create a new record.
+        If abrv matches an existing record, return just {"id": existing.id}
+        so drf_writable_nested and create() know to use the existing record.
+        Otherwise, validate and create a new record.
         """
         if isinstance(data, dict) and "id" in data:
             return super().to_internal_value(data)
@@ -55,9 +57,8 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if abrv is not None:
             existing = Association.objects.filter(abrv=abrv).first()
             if existing:
-                validated = super().to_internal_value(data)
-                validated["id"] = existing.id
-                return validated
+                # Return only the id - this tells drf_writable_nested to use existing
+                return {"id": existing.id}
             # abrv doesn't exist yet - let it validate/create
             return super().to_internal_value(data)
         
