@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "whitenoise.runserver_nostatic",  # WhiteNoise static files handling
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     # REST framework
     "rest_framework",
     "rest_framework.authtoken",
