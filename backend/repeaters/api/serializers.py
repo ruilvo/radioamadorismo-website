@@ -409,8 +409,9 @@ class DimLocationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         """
-        If latitude and longitude match an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
+        If latitude and longitude match an existing record, return the full validated
+        data with id attached, so extra fields (region, place) can be updated.
+        Otherwise, create a new record.
         """
         if isinstance(data, dict) and "id" in data:
             return super().to_internal_value(data)
@@ -423,7 +424,9 @@ class DimLocationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
                 latitude=latitude, longitude=longitude
             ).first()
             if existing:
-                return {"id": existing.id}
+                validated = super().to_internal_value(data)
+                validated["id"] = existing.id
+                return validated
         
         return super().to_internal_value(data)
 

@@ -45,8 +45,9 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         """
-        If abrv matches an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
+        If abrv matches an existing record, return the full validated data with id
+        attached, so extra fields (name, email, website, notes) can be updated.
+        Otherwise, create a new record.
         """
         if isinstance(data, dict) and "id" in data:
             return super().to_internal_value(data)
@@ -55,7 +56,9 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if abrv is not None:
             existing = Association.objects.filter(abrv=abrv).first()
             if existing:
-                return {"id": existing.id}
+                validated = super().to_internal_value(data)
+                validated["id"] = existing.id
+                return validated
             # abrv exists but no existing record - let it validate/create
             # Return data unchanged so create() can use abrv
             return super().to_internal_value(data)
