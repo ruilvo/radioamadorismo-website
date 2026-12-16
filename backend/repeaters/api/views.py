@@ -113,9 +113,10 @@ class FactRepeaterViewSet(  # pylint: disable=too-many-ancestors
     def bulk_update(self, request):
         """
         Bulk update existing FactRepeater records.
-        Accepts a list of objects with 'id' field to identify existing records.
-        Updates top-level fields: callsign, notes, pwr_w, status, sysop.
-        Updates nested objects if provided with 'id' field (preserves existing data for other fields).
+        Accepts a list of FactRepeater objects with 'id' field.
+        Uses WritableNestedModelSerializer for proper nested object handling.
+        Nested objects (info_rf, info_fm, info_dstar, info_fusion, info_dmr, info_holder, info_location, info_tetra)
+        will be updated if they contain 'id' (existing object) or created if not.
         """
         data = request.data
 
@@ -140,19 +141,9 @@ class FactRepeaterViewSet(  # pylint: disable=too-many-ancestors
                 errors.append({"error": f"FactRepeater with id={repeater_id} not found"})
                 continue
 
-            # Build update data - include nested objects with id for updates
-            update_data = {}
-            allowed_fields = ["callsign", "notes", "pwr_w", "status", "sysop"]
-            for field in allowed_fields:
-                if field in item:
-                    update_data[field] = item[field]
-
-            # Include nested objects that have 'id' - they will be updated in-place
-            for nested_field in ["info_rf", "info_fm", "info_dstar", "info_fusion", "info_dmr", "info_holder", "info_location", "info_tetra"]:
-                if nested_field in item and item[nested_field] and "id" in item[nested_field]:
-                    update_data[nested_field] = item[nested_field]
-
-            serializer = FactRepeaterSerializer(instance, data=update_data, partial=True)
+            # Include all fields from item (top-level and nested)
+            # WritableNestedModelSerializer handles nested updates via get_or_create
+            serializer = FactRepeaterSerializer(instance, data=item, partial=True)
             if serializer.is_valid():
                 serializer.save()
                 results.append(serializer.data)
