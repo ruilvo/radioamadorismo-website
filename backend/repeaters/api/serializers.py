@@ -45,7 +45,7 @@ class DimRfSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         Even on create, recycles existing objects if they exist.
         """
         # to_internal_value already resolved this to an existing object's id.
-        if set(validated_data.keys()) == {"id"}:
+        if "id" in validated_data:
             return DimRf.objects.get(id=validated_data["id"])
 
         tx_mhz = validated_data.get("tx_mhz")
@@ -103,7 +103,7 @@ class DimFmSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If it doesn't exist, create it.
         """
         # to_internal_value already resolved this to an existing object's id.
-        if set(validated_data.keys()) == {"id"}:
+        if "id" in validated_data:
             return DimFm.objects.get(id=validated_data["id"])
 
         instance, _ = DimFm.objects.get_or_create(
@@ -164,7 +164,7 @@ class DimDstarSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If it doesn't exist, create it.
         """
         # to_internal_value already resolved this to an existing object's id.
-        if set(validated_data.keys()) == {"id"}:
+        if "id" in validated_data:
             return DimDstar.objects.get(id=validated_data["id"])
 
         instance, _ = DimDstar.objects.get_or_create(
@@ -217,7 +217,7 @@ class DimFusionSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If it doesn't exist, create it.
         """
         # to_internal_value already resolved this to an existing object's id.
-        if set(validated_data.keys()) == {"id"}:
+        if "id" in validated_data:
             return DimFusion.objects.get(id=validated_data["id"])
 
         instance, _ = DimFusion.objects.get_or_create(
@@ -270,7 +270,7 @@ class DimDmrTgSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If it doesn't exist, create it.
         """
         # to_internal_value already resolved this to an existing object's id.
-        if set(validated_data.keys()) == {"id"}:
+        if "id" in validated_data:
             return DimDmrTg.objects.get(id=validated_data["id"])
 
         instance_id = validated_data["id"]
@@ -335,7 +335,7 @@ class DimTetraSerializer(  # pylint: disable=too-many-ancestors
         If it doesn't exist, create it.
         """
         # to_internal_value already resolved this to an existing object's id.
-        if set(validated_data.keys()) == {"id"}:
+        if "id" in validated_data:
             return DimTetra.objects.get(id=validated_data["id"])
 
         instance, _ = DimTetra.objects.get_or_create(
