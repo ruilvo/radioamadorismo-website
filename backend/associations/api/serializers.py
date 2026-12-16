@@ -18,16 +18,34 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         validators = []
 
     def create(self, validated_data):
-        abrv = validated_data["abrv"]
+        # Handle the case where abrv might not be in validated_data
+        # due to how the parent serializer handles UniqueFieldsMixin
+        abrv = validated_data.get("abrv")
+        
+        # If abrv is missing, we need to check if there's an id or raise error
+        if not abrv:
+            existing_id = validated_data.get("id")
+            if existing_id:
+                existing = Association.objects.filter(id=existing_id).first()
+                if existing:
+                    return existing
+            # Re-raise to get a proper validation error
+            raise serializers.ValidationError({"abrv": "This field is required"})
+        
         new_object, new_object_created = Association.objects.get_or_create(
             abrv=abrv,
             defaults=validated_data,
         )
         if not new_object_created:
-            new_object.name = validated_data["name"]
-            new_object.email = validated_data["email"]
-            new_object.website = validated_data["website"]
-            new_object.notes = validated_data["notes"]
+            # Only update writable fields if provided
+            if "name" in validated_data:
+                new_object.name = validated_data["name"]
+            if "email" in validated_data:
+                new_object.email = validated_data["email"]
+            if "website" in validated_data:
+                new_object.website = validated_data["website"]
+            if "notes" in validated_data:
+                new_object.notes = validated_data["notes"]
             new_object.save()
         return new_object
 
@@ -44,5 +62,9 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
             existing = Association.objects.filter(abrv=abrv).first()
             if existing:
                 return {"id": existing.id}
+            # abrv exists but no existing record - let it validate/create
+            # Return data unchanged so create() can use abrv
+            return super().to_internal_value(data)
         
+        # No abrv provided - let parent handle it
         return super().to_internal_value(data)
