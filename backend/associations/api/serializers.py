@@ -25,16 +25,18 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if not abrv:
             raise serializers.ValidationError({"abrv": "This field is required"})
 
-        # Filter out id from defaults if present (to avoid IntegrityError)
-        defaults = {k: v for k, v in validated_data.items() if k != "id"}
-        obj, created = Association.objects.get_or_create(abrv=abrv, defaults=defaults)
+        # First check if the association exists by abrv
+        existing = Association.objects.filter(abrv=abrv).first()
+        if existing:
+            # Update existing record
+            for field in ["name", "email", "website", "notes"]:
+                value = validated_data.get(field)
+                if value is not None:
+                    setattr(existing, field, value)
+            existing.save()
+            return existing
 
-        # If we found an existing object, update its fields
-        if not created:
-            obj.name = validated_data.get("name", obj.name)
-            obj.email = validated_data.get("email", obj.email)
-            obj.website = validated_data.get("website", obj.website)
-            obj.notes = validated_data.get("notes", obj.notes)
-            obj.save()
-
-        return obj
+        # No existing record - create new one
+        # Remove 'id' from the data to avoid IntegrityError if sequence is out of sync
+        data_for_create = {k: v for k, v in validated_data.items() if k != "id"}
+        return Association.objects.create(**data_for_create)
