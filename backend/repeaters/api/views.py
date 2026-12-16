@@ -114,9 +114,8 @@ class FactRepeaterViewSet(  # pylint: disable=too-many-ancestors
         """
         Bulk update existing FactRepeater records.
         Accepts a list of objects with 'id' field to identify existing records.
-        Only updates top-level fields: callsign, notes, pwr_w, status, sysop.
-        Nested objects (info_rf, info_fm, info_dstar, etc.) are preserved as-is.
-        Omit info_dmr, info_tetra, info_fusion if not fully populated.
+        Updates top-level fields: callsign, notes, pwr_w, status, sysop.
+        Updates nested objects if provided with 'id' field (preserves existing data for other fields).
         """
         data = request.data
 
@@ -141,13 +140,17 @@ class FactRepeaterViewSet(  # pylint: disable=too-many-ancestors
                 errors.append({"error": f"FactRepeater with id={repeater_id} not found"})
                 continue
 
-            # Only allow updating top-level fields
-            # Nested objects are preserved as-is to avoid unique constraint issues
+            # Build update data - include nested objects with id for updates
             update_data = {}
             allowed_fields = ["callsign", "notes", "pwr_w", "status", "sysop"]
             for field in allowed_fields:
                 if field in item:
                     update_data[field] = item[field]
+
+            # Include nested objects that have 'id' - they will be updated in-place
+            for nested_field in ["info_rf", "info_fm", "info_dstar", "info_fusion", "info_dmr", "info_holder", "info_location", "info_tetra"]:
+                if nested_field in item and item[nested_field] and "id" in item[nested_field]:
+                    update_data[nested_field] = item[nested_field]
 
             serializer = FactRepeaterSerializer(instance, data=update_data, partial=True)
             if serializer.is_valid():

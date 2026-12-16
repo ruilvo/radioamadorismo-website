@@ -252,3 +252,89 @@ class FactRepeaterSerializer(  # pylint: disable=too-many-ancestors
     class Meta:
         model = FactRepeater
         fields = "__all__"
+
+    def update(self, instance: FactRepeater, validated_data):
+        """
+        Update FactRepeater and nested objects.
+        For nested objects with 'id', use get_or_update pattern to avoid unique constraint issues.
+        """
+        # Update top-level fields
+        instance.callsign = validated_data.get("callsign", instance.callsign)
+        instance.notes = validated_data.get("notes", instance.notes)
+        instance.pwr_w = validated_data.get("pwr_w", instance.pwr_w)
+        instance.status = validated_data.get("status", instance.status)
+        instance.sysop = validated_data.get("sysop", instance.sysop)
+
+        # Update nested objects if provided
+        if "info_rf" in validated_data:
+            rf_data = validated_data["info_rf"]
+            if rf_data and "id" in rf_data:
+                # Update existing DimRf
+                rf_instance = DimRf.objects.get(id=rf_data["id"])
+                rf_instance.tx_mhz = rf_data.get("tx_mhz", rf_instance.tx_mhz)
+                rf_instance.rx_mhz = rf_data.get("rx_mhz", rf_instance.rx_mhz)
+                rf_instance.channel = rf_data.get("channel", rf_instance.channel)
+                rf_instance.save()
+
+        if "info_fm" in validated_data:
+            fm_data = validated_data["info_fm"]
+            if fm_data and "id" in fm_data:
+                fm_instance = DimFm.objects.get(id=fm_data["id"])
+                fm_instance.modulation = fm_data.get("modulation", fm_instance.modulation)
+                fm_instance.ctcss = fm_data.get("ctcss", fm_instance.ctcss)
+                fm_instance.ctcss_sql = fm_data.get("ctcss_sql", fm_instance.ctcss_sql)
+                fm_instance.transit_pilot = fm_data.get("transit_pilot", fm_instance.transit_pilot)
+                fm_instance.bandwidth = fm_data.get("bandwidth", fm_instance.bandwidth)
+                fm_instance.save()
+
+        if "info_dstar" in validated_data:
+            ds_data = validated_data["info_dstar"]
+            if ds_data and "id" in ds_data:
+                ds_instance = DimDstar.objects.get(id=ds_data["id"])
+                ds_instance.gateway = ds_data.get("gateway", ds_instance.gateway)
+                ds_instance.reflector = ds_data.get("reflector", ds_instance.reflector)
+                ds_instance.save()
+
+        if "info_fusion" in validated_data:
+            fs_data = validated_data["info_fusion"]
+            if fs_data and "id" in fs_data:
+                fs_instance = DimFusion.objects.get(id=fs_data["id"])
+                fs_instance.wiresx = fs_data.get("wiresx", fs_instance.wiresx)
+                fs_instance.room_id = fs_data.get("room_id", fs_instance.room_id)
+                fs_instance.save()
+
+        if "info_dmr" in validated_data:
+            dmr_data = validated_data["info_dmr"]
+            if dmr_data and "id" in dmr_data:
+                dmr_instance = DimDmr.objects.get(id=dmr_data["id"])
+                dmr_instance.color_code = dmr_data.get("color_code", dmr_instance.color_code)
+                dmr_instance.ts_configuration = dmr_data.get("ts_configuration", dmr_instance.ts_configuration)
+                # For M2M fields, we can't use simple update - skip for now
+                dmr_instance.save()
+
+        if "info_holder" in validated_data:
+            holder_data = validated_data["info_holder"]
+            if holder_data and "id" in holder_data:
+                holder_instance = instance.info_holder.__class__.objects.get(id=holder_data["id"])
+                instance.info_holder = holder_instance
+
+        if "info_location" in validated_data:
+            loc_data = validated_data["info_location"]
+            if loc_data and "id" in loc_data:
+                loc_instance = DimLocation.objects.get(id=loc_data["id"])
+                loc_instance.latitude = loc_data.get("latitude", loc_instance.latitude)
+                loc_instance.longitude = loc_data.get("longitude", loc_instance.longitude)
+                loc_instance.region = loc_data.get("region", loc_instance.region)
+                loc_instance.place = loc_data.get("place", loc_instance.place)
+                loc_instance.save()
+
+        if "info_tetra" in validated_data:
+            tetra_data = validated_data["info_tetra"]
+            if tetra_data and "id" in tetra_data:
+                tetra_instance = DimTetra.objects.get(id=tetra_data["id"])
+                tetra_instance.mcc = tetra_data.get("mcc", tetra_instance.mcc)
+                tetra_instance.mnc = tetra_data.get("mnc", tetra_instance.mnc)
+                tetra_instance.save()
+
+        instance.save()
+        return instance
