@@ -18,18 +18,13 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         validators = []
 
     def create(self, validated_data):
-        # Handle the case where abrv might not be in validated_data
-        # due to how the parent serializer handles UniqueFieldsMixin
+        # to_internal_value already resolved this to an existing object's id.
+        if set(validated_data.keys()) == {"id"}:
+            return Association.objects.get(id=validated_data["id"])
+
         abrv = validated_data.get("abrv")
         
-        # If abrv is missing, we need to check if there's an id or raise error
         if not abrv:
-            existing_id = validated_data.get("id")
-            if existing_id:
-                existing = Association.objects.filter(id=existing_id).first()
-                if existing:
-                    return existing
-            # Re-raise to get a proper validation error
             raise serializers.ValidationError({"abrv": "This field is required"})
         
         new_object, new_object_created = Association.objects.get_or_create(
@@ -37,7 +32,6 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
             defaults=validated_data,
         )
         if not new_object_created:
-            # Only update writable fields if provided
             if "name" in validated_data:
                 new_object.name = validated_data["name"]
             if "email" in validated_data:

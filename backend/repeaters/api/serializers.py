@@ -44,8 +44,12 @@ class DimRfSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         """
         Even on create, recycles existing objects if they exist.
         """
-        tx_mhz = validated_data["tx_mhz"]
-        rx_mhz = validated_data["rx_mhz"]
+        # to_internal_value already resolved this to an existing object's id.
+        if set(validated_data.keys()) == {"id"}:
+            return DimRf.objects.get(id=validated_data["id"])
+
+        tx_mhz = validated_data.get("tx_mhz")
+        rx_mhz = validated_data.get("rx_mhz")
         instance, instance_created = DimRf.objects.get_or_create(
             tx_mhz=tx_mhz, rx_mhz=rx_mhz, defaults=validated_data
         )
@@ -98,6 +102,10 @@ class DimFmSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
+        # to_internal_value already resolved this to an existing object's id.
+        if set(validated_data.keys()) == {"id"}:
+            return DimFm.objects.get(id=validated_data["id"])
+
         instance, _ = DimFm.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
@@ -155,6 +163,10 @@ class DimDstarSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
+        # to_internal_value already resolved this to an existing object's id.
+        if set(validated_data.keys()) == {"id"}:
+            return DimDstar.objects.get(id=validated_data["id"])
+
         instance, _ = DimDstar.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
@@ -204,6 +216,10 @@ class DimFusionSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
+        # to_internal_value already resolved this to an existing object's id.
+        if set(validated_data.keys()) == {"id"}:
+            return DimFusion.objects.get(id=validated_data["id"])
+
         instance, _ = DimFusion.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
@@ -253,6 +269,10 @@ class DimDmrTgSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If the ID exists, update it.
         If it doesn't exist, create it.
         """
+        # to_internal_value already resolved this to an existing object's id.
+        if set(validated_data.keys()) == {"id"}:
+            return DimDmrTg.objects.get(id=validated_data["id"])
+
         instance_id = validated_data["id"]
         instance, instance_created = DimDmrTg.objects.get_or_create(
             id=instance_id,
@@ -314,6 +334,10 @@ class DimTetraSerializer(  # pylint: disable=too-many-ancestors
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
+        # to_internal_value already resolved this to an existing object's id.
+        if set(validated_data.keys()) == {"id"}:
+            return DimTetra.objects.get(id=validated_data["id"])
+
         instance, _ = DimTetra.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
@@ -365,6 +389,11 @@ class DimLocationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         """
         latitude = validated_data.get("latitude", None)
         longitude = validated_data.get("longitude", None)
+        
+        # to_internal_value already resolved this to an existing object's id.
+        if latitude is None and longitude is None and "id" in validated_data:
+            return DimLocation.objects.get(id=validated_data["id"])
+        
         if latitude is not None and longitude is not None:
             instance, instance_created = DimLocation.objects.get_or_create(
                 latitude=latitude,
