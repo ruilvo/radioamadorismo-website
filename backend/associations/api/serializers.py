@@ -58,9 +58,12 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
             existing = Association.objects.filter(abrv=abrv).first()
             if existing:
                 # Return only the id - this tells drf_writable_nested to use existing
+                print(f"DEBUG: to_internal_value found existing association for abrv={abrv}, id={existing.id}")
                 return {"id": existing.id}
+            print(f"DEBUG: to_internal_value did NOT find association for abrv={abrv}, falling through")
             # abrv doesn't exist yet - let it validate/create
             return super().to_internal_value(data)
         
         # No abrv provided - let parent handle it
+        print(f"DEBUG: to_internal_value no abrv in data={data}, falling through")
         return super().to_internal_value(data)
