@@ -22,23 +22,31 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if set(validated_data.keys()) == {"id"}:
             return Association.objects.get(id=validated_data["id"])
 
+        # If id exists, we have a reference to an existing object - return it
+        if "id" in validated_data:
+            return Association.objects.get(id=validated_data["id"])
+
         abrv = validated_data.get("abrv")
         
         if not abrv:
             raise serializers.ValidationError({"abrv": "This field is required"})
         
+        # Filter out id from defaults - it's already been resolved
+        defaults = {k: v for k, v in validated_data.items() if k != "id"}
+        
         new_object, new_object_created = Association.objects.get_or_create(
             abrv=abrv,
-            defaults=validated_data,
+            defaults=defaults,
         )
         if not new_object_created:
-            if "name" in validated_data:
+            # Update only if fields were explicitly provided and are non-empty
+            if "name" in validated_data and validated_data["name"]:
                 new_object.name = validated_data["name"]
-            if "email" in validated_data:
+            if "email" in validated_data and validated_data["email"]:
                 new_object.email = validated_data["email"]
-            if "website" in validated_data:
+            if "website" in validated_data and validated_data["website"]:
                 new_object.website = validated_data["website"]
-            if "notes" in validated_data:
+            if "notes" in validated_data and validated_data["notes"]:
                 new_object.notes = validated_data["notes"]
             new_object.save()
         return new_object
