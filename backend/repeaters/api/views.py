@@ -3,6 +3,7 @@ Define the ViewSets for the repeaters API.
 """
 
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from repeaters.models import (
@@ -107,6 +108,63 @@ class FactRepeaterViewSet(  # pylint: disable=too-many-ancestors
         "info_location__place",
         "info_location__qth_loc",
     )
+
+    @action(detail=False, methods=["patch"], permission_classes=[])
+    def bulk_update(self, request):
+        """
+        Bulk update existing FactRepeater records.
+        Accepts a list of objects with 'id' field to identify existing records.
+        For nested objects, only 'id' is required for existing records.
+        Omit info_dmr, info_tetra, info_fusion if not fully populated.
+        """
+        data = request.data
+
+        if not isinstance(data, list):
+            return Response(
+                {"error": "Request body must be a list of FactRepeater objects"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        results = []
+        errors = []
+
+        for item in data:
+            repeater_id = item.get("id")
+            if not repeater_id:
+                errors.append({"error": "Each item must have an 'id' field"})
+                continue
+
+            try:
+                instance = FactRepeater.objects.get(id=repeater_id)
+            except FactRepeater.DoesNotExist:
+                errors.append({"error": f"FactRepeater with id={repeater_id} not found"})
+                continue
+
+            # For nested objects, if we only have 'id', treat as partial update
+            # by excluding them from the update (to avoid UniqueTogetherValidator)
+            update_data = dict(item)
+
+            # Keep only id for existing nested objects to avoid unique constraint issues
+            nested_fields = ["info_rf", "info_fm", "info_dstar", "info_fusion", "info_dmr", "info_holder", "info_location", "info_tetra"]
+            for field in nested_fields:
+                if field in update_data and update_data[field] is not None and "id" in update_data[field]:
+                    update_data[field] = {"id": update_data[field]["id"]}
+
+            serializer = FactRepeaterSerializer(instance, data=update_data, partial=True)
+            if serializer.is_valid():
+                serializer.save()
+                results.append(serializer.data)
+            else:
+                errors.append({"id": repeater_id, "errors": serializer.errors})
+
+        response_data = {}
+        if results:
+            response_data["updated"] = results
+        if errors:
+            response_data["errors"] = errors
+
+        status_code = status.HTTP_200_OK if not errors else status.HTTP_400_BAD_REQUEST
+        return Response(response_data, status=status_code)
 
 
 class DimRfViewSet(NestedWritableModelViewSet):  # pylint: disable=too-many-ancestors
