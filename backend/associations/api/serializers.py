@@ -15,6 +15,7 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = Association
         fields = "__all__"
+        validators = []
 
     def create(self, validated_data):
         abrv = validated_data["abrv"]
@@ -29,3 +30,19 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
             new_object.notes = validated_data["notes"]
             new_object.save()
         return new_object
+
+    def to_internal_value(self, data):
+        """
+        If abrv matches an existing record, replace data with {id: ...}
+        to avoid creating duplicates. The existing record will be used instead.
+        """
+        if isinstance(data, dict) and "id" in data:
+            return super().to_internal_value(data)
+        
+        abrv = data.get("abrv")
+        if abrv is not None:
+            existing = Association.objects.filter(abrv=abrv).first()
+            if existing:
+                return {"id": existing.id}
+        
+        return super().to_internal_value(data)
