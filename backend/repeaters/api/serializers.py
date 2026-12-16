@@ -29,8 +29,6 @@ class DimRfSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         model = DimRf
         fields = "__all__"
         read_only_fields = ("channel", "band", "mode", "shift_mhz")
-        # Remove the UniqueTogetherValidator for (tx_mhz, rx_mhz) since we handle
-        # duplicate detection in create() and to_internal_value()
         validators = []
 
     def update(self, instance: DimRf, validated_data):
@@ -44,38 +42,15 @@ class DimRfSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         """
         Even on create, recycles existing objects if they exist.
         """
-        # to_internal_value already resolved this to an existing object's id.
-        if "id" in validated_data:
-            return DimRf.objects.get(id=validated_data["id"])
-
         tx_mhz = validated_data.get("tx_mhz")
         rx_mhz = validated_data.get("rx_mhz")
+
         instance, instance_created = DimRf.objects.get_or_create(
             tx_mhz=tx_mhz, rx_mhz=rx_mhz, defaults=validated_data
         )
         if instance_created:
             return instance
         return self.update(instance, validated_data)
-
-    def to_internal_value(self, data):
-        """
-        If tx_mhz and rx_mhz match an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
-        """
-        if isinstance(data, dict) and "id" in data:
-            return super().to_internal_value(data)
-        
-        tx_mhz = data.get("tx_mhz")
-        rx_mhz = data.get("rx_mhz")
-        
-        if tx_mhz is not None and rx_mhz is not None:
-            existing = DimRf.objects.filter(
-                tx_mhz=tx_mhz, rx_mhz=rx_mhz
-            ).first()
-            if existing:
-                return {"id": existing.id}
-        
-        return super().to_internal_value(data)
 
 
 class DimFmSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
@@ -102,46 +77,11 @@ class DimFmSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
-        # to_internal_value already resolved this to an existing object's id.
-        if "id" in validated_data:
-            return DimFm.objects.get(id=validated_data["id"])
-
         instance, _ = DimFm.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
         )
         return instance
-
-    def to_internal_value(self, data):
-        """
-        If all unique combination fields match an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
-        """
-        if isinstance(data, dict) and "id" in data:
-            return super().to_internal_value(data)
-        
-        modulation = data.get("modulation")
-        ctcss = data.get("ctcss")
-        ctcss_sql = data.get("ctcss_sql")
-        transit_pilot = data.get("transit_pilot")
-        bandwidth = data.get("bandwidth")
-        
-        # Only check if we have at least some meaningful data
-        has_value = any(v is not None and v != "" for v in [
-            modulation, ctcss, ctcss_sql, transit_pilot, bandwidth
-        ])
-        if has_value:
-            existing = DimFm.objects.filter(
-                modulation=modulation,
-                ctcss=ctcss,
-                ctcss_sql=ctcss_sql,
-                transit_pilot=transit_pilot,
-                bandwidth=bandwidth,
-            ).first()
-            if existing:
-                return {"id": existing.id}
-        
-        return super().to_internal_value(data)
 
 
 class DimDstarSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
@@ -163,38 +103,11 @@ class DimDstarSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
-        # to_internal_value already resolved this to an existing object's id.
-        if "id" in validated_data:
-            return DimDstar.objects.get(id=validated_data["id"])
-
         instance, _ = DimDstar.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
         )
         return instance
-
-    def to_internal_value(self, data):
-        """
-        If gateway and reflector match an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
-        """
-        if isinstance(data, dict) and "id" in data:
-            return super().to_internal_value(data)
-        
-        gateway = data.get("gateway")
-        reflector = data.get("reflector")
-        
-        # Only check if we have at least some meaningful data
-        has_value = (gateway is not None and gateway != "") or (reflector is not None and reflector != "")
-        if has_value:
-            existing = DimDstar.objects.filter(
-                gateway=gateway,
-                reflector=reflector,
-            ).first()
-            if existing:
-                return {"id": existing.id}
-        
-        return super().to_internal_value(data)
 
 
 class DimFusionSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
@@ -216,38 +129,11 @@ class DimFusionSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
-        # to_internal_value already resolved this to an existing object's id.
-        if "id" in validated_data:
-            return DimFusion.objects.get(id=validated_data["id"])
-
         instance, _ = DimFusion.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
         )
         return instance
-
-    def to_internal_value(self, data):
-        """
-        If wiresx and room_id match an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
-        """
-        if isinstance(data, dict) and "id" in data:
-            return super().to_internal_value(data)
-        
-        wiresx = data.get("wiresx")
-        room_id = data.get("room_id")
-        
-        # Only check if we have at least some meaningful data
-        has_value = (wiresx is not None and wiresx != "") or (room_id is not None and room_id != "")
-        if has_value:
-            existing = DimFusion.objects.filter(
-                wiresx=wiresx,
-                room_id=room_id,
-            ).first()
-            if existing:
-                return {"id": existing.id}
-        
-        return super().to_internal_value(data)
 
 
 class DimDmrTgSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
@@ -269,10 +155,6 @@ class DimDmrTgSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         If the ID exists, update it.
         If it doesn't exist, create it.
         """
-        # to_internal_value already resolved this to an existing object's id.
-        if "id" in validated_data:
-            return DimDmrTg.objects.get(id=validated_data["id"])
-
         instance_id = validated_data["id"]
         instance, instance_created = DimDmrTg.objects.get_or_create(
             id=instance_id,
@@ -281,22 +163,6 @@ class DimDmrTgSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if instance_created:
             return instance
         return self.update(instance, validated_data)
-
-    def to_internal_value(self, data):
-        """
-        If id is provided and matches an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
-        """
-        if isinstance(data, dict) and "id" in data:
-            return super().to_internal_value(data)
-        
-        instance_id = data.get("id")
-        if instance_id is not None:
-            existing = DimDmrTg.objects.filter(id=instance_id).first()
-            if existing:
-                return {"id": existing.id}
-        
-        return super().to_internal_value(data)
 
 
 class DimDmrSerializer(  # pylint: disable=too-many-ancestors
@@ -334,36 +200,11 @@ class DimTetraSerializer(  # pylint: disable=too-many-ancestors
         If this combination exists, don't create it.
         If it doesn't exist, create it.
         """
-        # to_internal_value already resolved this to an existing object's id.
-        if "id" in validated_data:
-            return DimTetra.objects.get(id=validated_data["id"])
-
         instance, _ = DimTetra.objects.get_or_create(
             **validated_data,
             defaults=validated_data,
         )
         return instance
-
-    def to_internal_value(self, data):
-        """
-        If mcc and mnc match an existing record, replace data with {id: ...}
-        to avoid creating duplicates. The existing record will be used instead.
-        """
-        if isinstance(data, dict) and "id" in data:
-            return super().to_internal_value(data)
-        
-        mcc = data.get("mcc")
-        mnc = data.get("mnc")
-        
-        if mcc is not None and mnc is not None:
-            existing = DimTetra.objects.filter(
-                mcc=mcc,
-                mnc=mnc,
-            ).first()
-            if existing:
-                return {"id": existing.id}
-        
-        return super().to_internal_value(data)
 
 
 class DimLocationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
@@ -389,11 +230,7 @@ class DimLocationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         """
         latitude = validated_data.get("latitude", None)
         longitude = validated_data.get("longitude", None)
-        
-        # to_internal_value already resolved this to an existing object's id.
-        if latitude is None and longitude is None and "id" in validated_data:
-            return DimLocation.objects.get(id=validated_data["id"])
-        
+
         if latitude is not None and longitude is not None:
             instance, instance_created = DimLocation.objects.get_or_create(
                 latitude=latitude,
@@ -406,29 +243,6 @@ class DimLocationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         # If latitude or longitude are not provided, create a new object to store the bad
         # data.
         return DimLocation.objects.create(**validated_data)
-
-    def to_internal_value(self, data):
-        """
-        If latitude and longitude match an existing record, return the full validated
-        data with id attached, so extra fields (region, place) can be updated.
-        Otherwise, create a new record.
-        """
-        if isinstance(data, dict) and "id" in data:
-            return super().to_internal_value(data)
-        
-        latitude = data.get("latitude")
-        longitude = data.get("longitude")
-        
-        if latitude is not None and longitude is not None:
-            existing = DimLocation.objects.filter(
-                latitude=latitude, longitude=longitude
-            ).first()
-            if existing:
-                validated = super().to_internal_value(data)
-                validated["id"] = existing.id
-                return validated
-        
-        return super().to_internal_value(data)
 
 
 class FactRepeaterSerializer(  # pylint: disable=too-many-ancestors
