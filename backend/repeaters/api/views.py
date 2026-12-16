@@ -3,7 +3,6 @@ Define the ViewSets for the repeaters API.
 """
 
 from rest_framework import status, viewsets
-from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from repeaters.models import (
@@ -43,22 +42,38 @@ class NestedWritableModelViewSet(  # pylint: disable=too-many-ancestors
         """
         Create a list of model instances if a list is provided or a
         single model instance otherwise.
+        If an item contains an 'id' field that matches an existing record,
+        it will be updated instead (partial update).
         """
         data = request.data
         to_return = None
         headers = {}
         if isinstance(data, list):
-            to_return = [self._create_one_instance(item).data for item in data]
+            to_return = [self._create_or_update_one_instance(item).data for item in data]
+            status_code = status.HTTP_201_CREATED
         else:
-            serializer = self._create_one_instance(data)
+            serializer = self._create_or_update_one_instance(data)
             to_return = serializer.data
             headers = self.get_success_headers(to_return)
-        return Response(to_return, status=status.HTTP_201_CREATED, headers=headers)
+            status_code = status.HTTP_201_CREATED
+        return Response(to_return, status=status_code, headers=headers)
 
-    def _create_one_instance(self, item):
+    def _create_or_update_one_instance(self, item):
         """
-        Helper method to create a single model instance.
+        Helper method to create or update a single model instance.
+        If 'id' is provided and matches an existing record, perform partial update.
+        Otherwise, create a new record.
         """
+        item_id = item.get("id")
+        if item_id:
+            try:
+                instance = self.queryset.get(pk=item_id)
+                serializer = self.get_serializer(instance, data=item, partial=True)
+                serializer.is_valid(raise_exception=True)
+                self.perform_update(serializer)
+                return serializer
+            except self.queryset.model.DoesNotExist:
+                pass  # Continue to create new instance
         serializer = self.get_serializer(data=item)
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
@@ -109,55 +124,7 @@ class FactRepeaterViewSet(  # pylint: disable=too-many-ancestors
         "info_location__qth_loc",
     )
 
-    @action(detail=False, methods=["patch"], permission_classes=[])
-    def bulk_update(self, request):
-        """
-        Bulk update existing FactRepeater records.
-        Accepts a list of FactRepeater objects with 'id' field.
-        Uses WritableNestedModelSerializer for proper nested object handling.
-        Nested objects (info_rf, info_fm, info_dstar, info_fusion, info_dmr, info_holder, info_location, info_tetra)
-        will be updated if they contain 'id' (existing object) or created if not.
-        """
-        data = request.data
 
-        if not isinstance(data, list):
-            return Response(
-                {"error": "Request body must be a list of FactRepeater objects"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        results = []
-        errors = []
-
-        for item in data:
-            repeater_id = item.get("id")
-            if not repeater_id:
-                errors.append({"error": "Each item must have an 'id' field"})
-                continue
-
-            try:
-                instance = FactRepeater.objects.get(id=repeater_id)
-            except FactRepeater.DoesNotExist:
-                errors.append({"error": f"FactRepeater with id={repeater_id} not found"})
-                continue
-
-            # Include all fields from item (top-level and nested)
-            # WritableNestedModelSerializer handles nested updates via get_or_create
-            serializer = FactRepeaterSerializer(instance, data=item, partial=True)
-            if serializer.is_valid():
-                serializer.save()
-                results.append(serializer.data)
-            else:
-                errors.append({"id": repeater_id, "errors": serializer.errors})
-
-        response_data = {}
-        if results:
-            response_data["updated"] = results
-        if errors:
-            response_data["errors"] = errors
-
-        status_code = status.HTTP_200_OK if not errors else status.HTTP_400_BAD_REQUEST
-        return Response(response_data, status=status_code)
 
 
 class DimRfViewSet(NestedWritableModelViewSet):  # pylint: disable=too-many-ancestors
