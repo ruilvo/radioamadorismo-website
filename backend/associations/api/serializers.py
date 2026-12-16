@@ -18,11 +18,11 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         validators = []
 
     def create(self, validated_data):
-        # to_internal_value already resolved this to an existing object's id.
+        # First check if to_internal_value already resolved to an existing id
         if set(validated_data.keys()) == {"id"}:
             return Association.objects.get(id=validated_data["id"])
 
-        # If id exists, we have a reference to an existing object - return it
+        # If id exists, return existing
         if "id" in validated_data:
             return Association.objects.get(id=validated_data["id"])
 
@@ -31,30 +31,19 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if not abrv:
             raise serializers.ValidationError({"abrv": "This field is required"})
         
-        # Filter out id from defaults - it's already been resolved
-        defaults = {k: v for k, v in validated_data.items() if k != "id"}
+        # Check if this abrv already exists
+        existing = Association.objects.filter(abrv=abrv).first()
+        if existing:
+            return existing
         
-        new_object, new_object_created = Association.objects.get_or_create(
-            abrv=abrv,
-            defaults=defaults,
-        )
-        if not new_object_created:
-            # Update only if fields were explicitly provided and are non-empty
-            if "name" in validated_data and validated_data["name"]:
-                new_object.name = validated_data["name"]
-            if "email" in validated_data and validated_data["email"]:
-                new_object.email = validated_data["email"]
-            if "website" in validated_data and validated_data["website"]:
-                new_object.website = validated_data["website"]
-            if "notes" in validated_data and validated_data["notes"]:
-                new_object.notes = validated_data["notes"]
-            new_object.save()
+        # No id, no existing - create new
+        new_object = Association.objects.create(**validated_data)
         return new_object
 
     def to_internal_value(self, data):
         """
-        If abrv matches an existing record, return the full validated data with id
-        attached, so extra fields (name, email, website, notes) can be updated.
+        If abrv matches an existing record, return just {"id": existing.id}
+        so create() can return the existing object without trying to create/update.
         Otherwise, create a new record.
         """
         if isinstance(data, dict) and "id" in data:
@@ -64,11 +53,8 @@ class AssociationSerializer(UniqueFieldsMixin, serializers.ModelSerializer):
         if abrv is not None:
             existing = Association.objects.filter(abrv=abrv).first()
             if existing:
-                validated = super().to_internal_value(data)
-                validated["id"] = existing.id
-                return validated
-            # abrv exists but no existing record - let it validate/create
-            # Return data unchanged so create() can use abrv
+                return {"id": existing.id}
+            # abrv doesn't exist yet - let it validate/create
             return super().to_internal_value(data)
         
         # No abrv provided - let parent handle it
